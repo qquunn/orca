@@ -56,6 +56,11 @@ const AiVaultSessionHistoryDialog = lazy(
   () => import('../components/right-sidebar/AiVaultSessionHistoryDialog')
 )
 const DeleteWorktreeDialog = lazy(() => import('../components/sidebar/DeleteWorktreeDialog'))
+const ConfirmMergeIntoDialog = lazy(() =>
+  import('../components/sidebar/ConfirmMergeIntoDialog').then((module) => ({
+    default: module.ConfirmMergeIntoDialog
+  }))
+)
 const PreservedBranchBatchReviewModal = lazy(
   () => import('../components/sidebar/PreservedBranchBatchReviewModal')
 )
@@ -326,6 +331,11 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
         {activeModal === 'delete-worktree' ? (
           <ModalBoundary boundaryId="modal.delete-worktree" resetKey>
             <DeleteWorktreeDialog />
+          </ModalBoundary>
+        ) : null}
+        {activeModal === 'confirm-merge-into' ? (
+          <ModalBoundary boundaryId="modal.confirm-merge-into" resetKey>
+            <ConfirmMergeIntoDialog />
           </ModalBoundary>
         ) : null}
         {activeModal === 'preserved-branch-review' ? (

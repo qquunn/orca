@@ -36,6 +36,7 @@ export type UISliceContextual = {
     | 'edit-meta'
     | 'delete-worktree'
     | 'preserved-branch-review'
+    | 'confirm-merge-into'
     | 'forget-ssh-workspace'
     | 'confirm-add-project-from-folder'
     | 'confirm-non-git-folder'

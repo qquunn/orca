@@ -58,6 +58,11 @@ test.describe('Worktree merge-into context menu', () => {
     await expect(parentItem).toBeVisible()
     await parentItem.click({ force: true })
 
+    // The merge confirmation asks whether to delete the workspace afterward; merge without deleting.
+    const mergeConfirm = orcaPage.getByRole('button', { name: 'Merge' })
+    await expect(mergeConfirm).toBeVisible()
+    await mergeConfirm.click()
+
     await expect(orcaPage.locator('[data-sonner-toast]')).toContainText(/Merged /, {
       timeout: 15_000
     })

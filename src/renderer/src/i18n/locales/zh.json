@@ -5811,7 +5811,28 @@
           "deleteWorktree": "删除工作树",
           "sleepWithDescendants": "与后代一起休眠 ({{value0}})",
           "sleepWithDescendantsDescription": "关闭此工作区中的活动面板以及每个嵌套的后代面板以释放内存和 CPU。",
-          "deleteWithDescendants": "与后代一起删除..."
+          "deleteWithDescendants": "与后代一起删除...",
+          "mergeInto": "合并到…",
+          "mergeIntoSourceBranch": "合并到 {{branch}}",
+          "mergeIntoTargetSuccess": "已将 {{branch}} 合并到 {{target}}。",
+          "mergeDeletedChild": "已删除 {{name}}。",
+          "mergeIntoTargetConflicts": "合并存在冲突，请在 {{target}} 中解决。",
+          "mergeIntoTargetFailed": "合并失败：{{message}}",
+          "mergeTargetParent": "父工作区",
+          "mergeTargetSourceBranch": "源分支",
+          "mergeTargetOther": "其他工作区",
+          "mergeTargetTask": "任务 {{taskId}}",
+          "mergeTargetIssue": "Issue #{{number}}",
+          "mergeTargetTaskSource": "{{provider}} 任务"
+        },
+        "ConfirmMergeIntoDialog": {
+          "title": "将 {{child}} 合并到 {{target}}",
+          "description": "{{branch}} 将被合并到目标工作区。",
+          "deleteChildAfter": "合并后删除该工作区",
+          "deleteChildUnavailable": "无法删除此工作区。",
+          "deleteLinkedWork": "同时删除其关联的工作项",
+          "cancel": "取消",
+          "confirm": "合并"
         },
         "WorktreeList": {
           "d880ea0744": "创建一个组并将该项目移入其中。",

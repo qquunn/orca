@@ -6529,6 +6529,7 @@
           "mergeInto": "Merge into…",
           "mergeIntoSourceBranch": "Merge into {{branch}}",
           "mergeIntoTargetSuccess": "Merged {{branch}} into {{target}}.",
+          "mergeDeletedChild": "Deleted {{name}}.",
           "mergeIntoTargetConflicts": "Merge has conflicts. Resolve them in {{target}}.",
           "mergeIntoTargetFailed": "Merge failed: {{message}}",
           "mergeTargetParent": "Parent workspace",
@@ -6537,6 +6538,15 @@
           "mergeTargetTask": "Task {{taskId}}",
           "mergeTargetIssue": "Issue #{{number}}",
           "mergeTargetTaskSource": "{{provider}} task"
+        },
+        "ConfirmMergeIntoDialog": {
+          "title": "Merge {{child}} into {{target}}",
+          "description": "{{branch}} will be merged into the target workspace.",
+          "deleteChildAfter": "Delete the workspace after merging",
+          "deleteChildUnavailable": "This workspace cannot be deleted.",
+          "deleteLinkedWork": "Also delete its linked work items",
+          "cancel": "Cancel",
+          "confirm": "Merge"
         },
         "WorktreeList": {
           "7a8b9c0d1e": "Update required",
