@@ -6548,6 +6548,8 @@
           "target": "Into",
           "commitChanges": "Commit pending changes before merging",
           "commitMessage": "Commit message",
+          "generateMessage": "Generate with AI",
+          "generateFailed": "Could not generate a commit message: {{message}}",
           "markPendingDeletion": "Mark for deletion (deleted after one week)",
           "deleteChildAfter": "Delete the workspace after merging",
           "deleteChildUnavailable": "This workspace cannot be deleted.",

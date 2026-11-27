@@ -5,7 +5,11 @@ import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { branchDisplayName } from './WorktreeCardHelpers'
 import { mergeRuntimeGit, commitRuntimeGit } from '@/runtime/runtime-git-sync-client'
 import { stageRuntimeGitWorktreeScope } from '@/runtime/runtime-git-working-tree-client'
-import { resolveGitOperationTarget } from '@/store/slices/editor/actions/git-operation-target'
+import { resolveGitOperationTarget, tryResolveGitOperationTarget } from '@/store/slices/editor/actions/git-operation-target'
+import { getRuntimeGitScope } from '@/runtime/runtime-git-client-context'
+import { getCommitMessageModelDiscoveryHostKeyForScope } from '../../../../shared/commit-message-host-key'
+import { resolveSourceControlAiForOperation } from '../../../../shared/source-control-ai'
+import { findRepoForHost } from '@/store/slices/repo-host-identity'
 import { translate } from '@/i18n/i18n'
 import { toast } from 'sonner'
 import type { ConfirmMergeIntoMergeResult, ConfirmMergeIntoResult } from './ConfirmMergeIntoDialog'
@@ -191,6 +195,30 @@ export function openMergeIntoDialog(targetWorktree: Worktree, args: MergeArgs): 
   const uniqueTargets = Array.from(
     new Map(orderedTargets.map((worktree) => [worktree.id, worktree])).values()
   )
+
+  const sourceControlAiResolvedParams = (() => {
+    const state = args.getState()
+    if (!state.settings) {
+      return undefined
+    }
+    const repo = findRepoForHost(state.repos, args.worktree.repoId, {
+      hostId: args.worktree.hostId,
+      settings: state.settings
+    })
+    const childTarget = tryResolveGitOperationTarget(state, args.worktree.id)
+    if (!childTarget) {
+      return undefined
+    }
+    const scope = getRuntimeGitScope(childTarget, repo?.connectionId)
+    const resolved = resolveSourceControlAiForOperation({
+      settings: state.settings,
+      repo,
+      operation: 'commitMessage',
+      discoveryHostKey: getCommitMessageModelDiscoveryHostKeyForScope(scope)
+    })
+    return resolved.ok ? resolved.value.params : undefined
+  })()
+
   args.openModal('confirm-merge-into', {
     child: {
       id: args.worktree.id,
@@ -208,6 +236,7 @@ export function openMergeIntoDialog(targetWorktree: Worktree, args: MergeArgs): 
     })),
     defaultTargetId: targetWorktree.id,
     childBranch,
+    ...(sourceControlAiResolvedParams ? { sourceControlAiResolvedParams } : {}),
     onResult: (result: ConfirmMergeIntoResult) => {
       if (result.kind !== 'merge') {
         return

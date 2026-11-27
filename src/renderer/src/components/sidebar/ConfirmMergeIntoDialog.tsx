@@ -20,12 +20,14 @@ import {
 } from '@/components/ui/select'
 import { getAllWorktreesFromState, getWorktreeOnHostFromState } from '@/store/selectors'
 import { getWorkspaceDeleteLineage } from './workspace-delete-lineage'
-import { collectRemovalUnsavedFiles } from '@/components/editor/removal-unsaved-editor-files'
-import { runWorktreeDeletesInParallel } from './delete-worktree-flow'
 import { getWorkspaceAttachments } from '../../../../shared/workspace-attachments'
-import { buildWorkspaceAttachmentEdits } from './worktree-attachment-editing'
 import { translate } from '@/i18n/i18n'
+import { toast } from 'sonner'
+import { Sparkles, LoaderCircle } from 'lucide-react'
+import { generateRuntimeCommitMessage } from '@/runtime/runtime-git-generation-client'
+import { resolveGitOperationTarget } from '@/store/slices/editor/actions/git-operation-target'
 import { branchDisplayName } from './WorktreeCardHelpers'
+import type { ResolvedSourceControlAiGenerationParams } from '../../../../shared/source-control-ai'
 import type { Worktree } from '../../../../shared/worktree/types'
 
 export type ConfirmMergeIntoMergeResult = {
@@ -48,6 +50,8 @@ export type ConfirmMergeIntoModalData = {
   targets: readonly { id: string; hostId?: Worktree['hostId']; displayName: string; branch: string }[]
   defaultTargetId?: string | null
   childBranch: string
+  /** Resolved Source Control AI params; presence enables AI commit-message generation. */
+  sourceControlAiResolvedParams?: ResolvedSourceControlAiGenerationParams
   onResult: (result: ConfirmMergeIntoResult) => void
 }
 
@@ -83,40 +87,7 @@ function readTarget(value: unknown): { id: string; hostId?: Worktree['hostId']; 
   }
 }
 
-/** Runs after a successful merge: clears linked work items, then deletes the child worktree. */
-export async function runMergeCleanupDelete(
-  child: Pick<Worktree, 'id' | 'instanceId' | 'hostId'>,
-  deleteLinkedWork: boolean
-): Promise<boolean> {
-  const state = useAppStore.getState()
-  const current = getWorktreeOnHostFromState(state, child.id, child.hostId)
-  if (!current || current.isMainWorktree) {
-    return false
-  }
-  if (child.instanceId && current.instanceId !== child.instanceId) {
-    return false
-  }
-  if (deleteLinkedWork) {
-    const items = getWorkspaceAttachments(current)
-    if (items.length > 0) {
-      const result = await state.updateWorktreeMeta(
-        current.id,
-        buildWorkspaceAttachmentEdits({ initial: items, draft: [] }),
-        {
-          executionHostId: current.hostId ?? 'local'
-        }
-      )
-      if (!result.ok) {
-        return false
-      }
-    }
-  }
-  if (collectRemovalUnsavedFiles(useAppStore.getState, [current]).length > 0) {
-    return false
-  }
-  const deleted = await runWorktreeDeletesInParallel([current])
-  return deleted.length > 0
-}
+export { runMergeCleanupDelete } from './worktree-merge-cleanup-delete'
 
 export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
   const activeModal = useAppStore((s) => s.activeModal)
@@ -125,10 +96,12 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
   const [targetId, setTargetId] = useState('')
   const [commit, setCommit] = useState(true)
   const [commitMessage, setCommitMessage] = useState('')
+  const [generating, setGenerating] = useState(false)
   const [markPendingDeletion, setMarkPendingDeletion] = useState(true)
   const [deleteChildAfter, setDeleteChildAfter] = useState(false)
   const [deleteLinkedWork, setDeleteLinkedWork] = useState(true)
   const resultRef = useRef<ConfirmMergeIntoResult | null>(null)
+  const generatingRef = useRef(false)
 
   const data = useMemo(() => {
     if (activeModal !== 'confirm-merge-into') {
@@ -197,6 +170,51 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
     () => (childNow ? getWorkspaceAttachments(childNow).length > 0 : false),
     [childNow]
   )
+
+  const commitMessageRequired = commit && commitMessage.trim().length === 0
+
+  const generateCommitMessage = useCallback(async (): Promise<void> => {
+    if (generatingRef.current || !data?.sourceControlAiResolvedParams) {
+      return
+    }
+    generatingRef.current = true
+    setGenerating(true)
+    try {
+      const state = useAppStore.getState()
+      const target = resolveGitOperationTarget(state, data.child.id)
+      const result = await generateRuntimeCommitMessage(
+        {
+          target,
+          worktreeId: data.child.id,
+          worktreePath: data.child.path,
+          connectionId: state.repos.find((repo) => repo.id === data.child.repoId)?.connectionId ?? undefined
+        },
+        { sourceControlAiResolvedParams: data.sourceControlAiResolvedParams }
+      )
+      if (result.success) {
+        setCommitMessage(result.message)
+      } else {
+        toast.error(
+          translate(
+            'auto.components.sidebar.ConfirmMergeIntoDialog.generateFailed',
+            'Could not generate a commit message: {{message}}',
+            { message: result.error }
+          )
+        )
+      }
+    } catch (error) {
+      toast.error(
+        translate(
+          'auto.components.sidebar.ConfirmMergeIntoDialog.generateFailed',
+          'Could not generate a commit message: {{message}}',
+          { message: error instanceof Error ? error.message : String(error) }
+        )
+      )
+    } finally {
+      generatingRef.current = false
+      setGenerating(false)
+    }
+  }, [data])
 
   const finish = useCallback(
     (result: ConfirmMergeIntoResult): void => {
@@ -276,15 +294,37 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
             </span>
           </label>
           {commit ? (
-            <div className="pl-7">
+            <div className="pl-7 space-y-1.5">
               <Input
                 value={commitMessage}
                 onChange={(event) => setCommitMessage(event.target.value)}
+                required
+                aria-invalid={commitMessageRequired}
                 placeholder={translate(
                   'auto.components.sidebar.ConfirmMergeIntoDialog.commitMessage',
                   'Commit message'
                 )}
               />
+              {data.sourceControlAiResolvedParams ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void generateCommitMessage()}
+                  disabled={generating}
+                  className="h-7 gap-1 text-xs"
+                >
+                  {generating ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-3.5" />
+                  )}
+                  {translate(
+                    'auto.components.sidebar.ConfirmMergeIntoDialog.generateMessage',
+                    'Generate with AI'
+                  )}
+                </Button>
+              ) : null}
             </div>
           ) : null}
 
@@ -347,6 +387,7 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
             {translate('auto.components.sidebar.ConfirmMergeIntoDialog.cancel', 'Cancel')}
           </Button>
           <Button
+            disabled={commitMessageRequired || generating}
             onClick={() =>
               finish({
                 kind: 'merge',
