@@ -62,6 +62,7 @@ export type RepositoryApi = {
         | 'projectGroupId'
         | 'projectGroupOrder'
         | 'forkSyncMode'
+        | 'autoPullInterval'
       >
     > & {
       externalWorktreeVisibility?: Repo['externalWorktreeVisibility'] | null

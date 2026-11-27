@@ -5,6 +5,7 @@ import { normalizeRepoBadgeColor } from '../../../shared/repo-badge-color'
 import { sanitizeRepoIcon } from '../../../shared/repo-icon'
 import { normalizeGhAccountBinding } from '../../../shared/github/account-binding'
 import { normalizeJiraProjectReference } from '../../../shared/jira/jira-project-reference'
+import { sanitizeAutoPullInterval as sanitizeAutoPullIntervalValue } from '../../../shared/git-auto-pull'
 import type { GhAccountBinding } from '../../../shared/github/account-binding'
 import {
   normalizeCustomWorktreeVisibilitySources,
@@ -64,6 +65,10 @@ export function sanitizeForkSyncMode(value: unknown): Repo['forkSyncMode'] | und
   return value === 'ask' || value === 'safe-auto' || value === 'off' ? value : undefined
 }
 
+export function sanitizeAutoPullInterval(value: unknown): Repo['autoPullInterval'] | undefined {
+  return sanitizeAutoPullIntervalValue(value)
+}
+
 export function sanitizeRepoUpdatesForPersistence<
   T extends Partial<
     Pick<
@@ -75,6 +80,7 @@ export function sanitizeRepoUpdatesForPersistence<
       | 'worktreeBasePath'
       | 'projectHostSetupMethod'
       | 'forkSyncMode'
+      | 'autoPullInterval'
       | 'defaultJiraProject'
       | 'customWorktreeVisibilitySources'
       | 'worktreeVisibilitySourcePreferences'
@@ -146,6 +152,14 @@ export function sanitizeRepoUpdatesForPersistence<
       delete sanitized.forkSyncMode
     } else {
       sanitized.forkSyncMode = forkSyncMode
+    }
+  }
+  if ('autoPullInterval' in sanitized) {
+    const autoPullInterval = sanitizeAutoPullInterval(sanitized.autoPullInterval)
+    if (autoPullInterval === undefined) {
+      delete sanitized.autoPullInterval
+    } else {
+      sanitized.autoPullInterval = autoPullInterval
     }
   }
   // Null explicitly clears ghAccount; only malformed shapes are discarded.

@@ -34,6 +34,8 @@ export type WorkspaceRowSortReader<Row> = {
   manualRank: (row: Row) => number | null
   /** Agent activity: the desktop ranks live agent attention, the phone the desktop's saved order. Ties fall to the label. */
   compareSmart: (a: Row, b: Row) => number
+  /** Marked-for-deletion rows sink below every other row; older markers sink within the pending set. */
+  pendingDeletionRank?: (row: Row) => number | null
 }
 
 function compareManualRank(a: number | null, b: number | null): number {
@@ -46,6 +48,20 @@ function compareManualRank(a: number | null, b: number | null): number {
   return b !== null ? 1 : 0
 }
 
+function comparePendingDeletion(a: number | null, b: number | null): number {
+  if (a === null && b === null) {
+    return 0
+  }
+  if (a === null) {
+    return -1
+  }
+  if (b === null) {
+    return 1
+  }
+  // Newer markers sink less far than older ones.
+  return b - a
+}
+
 export function buildWorkspaceRowComparator<Row>(
   sortBy: WorkspaceSortBy,
   read: WorkspaceRowSortReader<Row>
@@ -54,7 +70,16 @@ export function buildWorkspaceRowComparator<Row>(
   const byLabel = (a: Row, b: Row): number =>
     compareText(read.label(a), read.label(b)) ||
     compareCodePoints(read.identity(a), read.identity(b))
+  const byPendingDeletion = read.pendingDeletionRank
+    ? (a: Row, b: Row): number =>
+        comparePendingDeletion(read.pendingDeletionRank!(a), read.pendingDeletionRank!(b))
+    : () => 0
   return (a, b) => {
+    // Marked-for-deletion rows always sink; every other comparator runs inside the non-pending set.
+    const pending = byPendingDeletion(a, b)
+    if (pending !== 0) {
+      return pending
+    }
     switch (sortBy) {
       case 'name':
         return byLabel(a, b)

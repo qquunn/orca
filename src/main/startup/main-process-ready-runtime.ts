@@ -34,6 +34,8 @@ import { logStartupMilestone } from './startup-diagnostics'
 import { refreshInstalledOpenCodeStatusPlugins } from '../opencode/opencode-status-plugin-startup-refresh'
 import { pruneDesktopOrcadArtifactCache } from '../orcad/orcad-artifact-cache-retention'
 import { runGatedWslMoveDesktopRewritePass } from '../persistence/moving-wsl-projects/wsl-move-desktop-rewrite'
+import { schedulePendingDeletionSweep } from '../worktree-pending-deletion-sweep'
+import { scheduleAutoPull } from '../git-auto-pull-scheduler'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/layout-owner-switch'
 import { repairDuplicatePtyPanesOnStart } from '../runtime/moved-pane-owner-rekey'
 import { WslUsageReporter } from '../telemetry/wsl-usage-reporter'
@@ -108,6 +110,21 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
   runAfterFirstWindowShown(() => {
     void runGatedWslMoveDesktopRewritePass({ userDataPath: app.getPath('userData') })
   }, WORKTREE_TRASH_SWEEP_FALLBACK_MS)
+  // Marked-after-merge workspaces auto-delete once their grace period expires.
+  schedulePendingDeletionSweep({
+    store,
+    isQuitting: () => state.isQuitting,
+    removeWorktree: (worktreeId, hostId) => runtime.removeManagedWorktree(`id:${worktreeId}`, {
+      ...(hostId ? { hostId } : {}),
+      waitForBackgroundRemoval: true
+    })
+  })
+  // Repos opted into an interval auto-pull their default branch in the background.
+  scheduleAutoPull({
+    store,
+    runtime,
+    isQuitting: () => state.isQuitting
+  })
   nativeTheme.themeSource = store.getSettings().theme ?? 'system'
   // Wait for shell PATH before probing Codex; start reconciliation early so first launch can share it.
   startCodexHooks({

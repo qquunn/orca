@@ -168,6 +168,8 @@ export const WorktreeSet = WorktreeSelector.extend({
   sparsePresetId: OptionalString,
   baseRef: OptionalString,
   workspaceStatus: OptionalString,
+  /** Auto-delete marker stamped by a one-click merge; absent keeps the current value. */
+  pendingDeletionAt: OptionalFiniteNumber,
   pushTarget: z
     .object({
       remoteName: z.string(),

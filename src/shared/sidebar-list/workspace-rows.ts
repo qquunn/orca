@@ -43,6 +43,8 @@ export const WorkspaceRowSchema = z.object({
   isArchived: z.boolean(),
   isUnread: z.boolean(),
   workspaceStatus: z.string(),
+  /** Auto-delete marker stamped by a one-click merge. */
+  pendingDeletionAt: z.number().optional(),
   comment: z.string(),
   manualOrder: z.number().optional(),
   /** Manual fallback for rows lacking manualOrder; old hosts omit it. */
@@ -112,6 +114,9 @@ function toWorkspaceRow(
     isArchived: worktree.isArchived,
     isUnread: worktree.isUnread,
     workspaceStatus: worktree.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
+    ...(worktree.pendingDeletionAt !== undefined
+      ? { pendingDeletionAt: worktree.pendingDeletionAt }
+      : {}),
     comment: worktree.comment,
     ...(worktree.manualOrder !== undefined ? { manualOrder: worktree.manualOrder } : {}),
     sortOrder: worktree.sortOrder,

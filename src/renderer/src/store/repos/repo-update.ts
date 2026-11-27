@@ -5,6 +5,7 @@ import { sanitizeRepoIcon } from '../../../../shared/repo-icon'
 import { normalizeRepoBadgeColor } from '../../../../shared/repo-badge-color'
 import { normalizeGhAccountBinding } from '../../../../shared/github/account-binding'
 import { normalizeJiraProjectReference } from '../../../../shared/jira/jira-project-reference'
+import { sanitizeAutoPullInterval } from '../../../../shared/git-auto-pull'
 import {
   findRepoForHost,
   getRepoHostIdentityForParts,
@@ -58,6 +59,9 @@ export function sanitizeRepoUpdate(updates: RepoUpdate): RepoUpdate {
     sanitized.forkSyncMode !== 'off'
   ) {
     delete sanitized.forkSyncMode
+  }
+  if ('autoPullInterval' in sanitized && sanitizeAutoPullInterval(sanitized.autoPullInterval) === undefined) {
+    delete sanitized.autoPullInterval
   }
   if ('ghAccount' in sanitized && sanitized.ghAccount != null) {
     const normalized = normalizeGhAccountBinding(sanitized.ghAccount)

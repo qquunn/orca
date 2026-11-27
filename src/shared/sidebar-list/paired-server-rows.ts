@@ -41,6 +41,7 @@ const PairedServerWorkspaceRowSchema = z
       instanceId: true,
       lineage: true,
       workspaceStatus: true,
+      pendingDeletionAt: true,
       sortOrder: true,
       manualOrder: true,
       createdAt: true,
@@ -117,6 +118,9 @@ export function pairedServerRowOfWorktree(
         }
       : null,
     workspaceStatus: worktree.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
+    ...(worktree.pendingDeletionAt !== undefined
+      ? { pendingDeletionAt: worktree.pendingDeletionAt }
+      : {}),
     sortOrder: worktree.sortOrder,
     manualOrder: worktree.manualOrder,
     createdAt: worktree.createdAt,
@@ -167,6 +171,7 @@ const ServerWorktreePsRowSchema = z.object({
   lineageWorktreeInstanceId: z.string().optional().catch(undefined),
   parentWorktreeInstanceId: z.string().optional().catch(undefined),
   workspaceStatus: z.string().catch(DEFAULT_WORKSPACE_STATUS_ID),
+  pendingDeletionAt: z.number().optional().catch(undefined),
   sortOrder: z.number().optional().catch(undefined),
   manualOrder: z.number().optional().catch(undefined),
   createdAt: z.number().optional().catch(undefined),
@@ -235,6 +240,9 @@ export function normalizePairedServerRow(
           }
         : null,
     recentAt: lastActivityAt,
+    ...(fields.pendingDeletionAt !== undefined
+      ? { pendingDeletionAt: fields.pendingDeletionAt }
+      : {}),
     activity: reportedActivity(parsed.data)
   }
 }

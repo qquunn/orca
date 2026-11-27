@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,6 +10,14 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { getAllWorktreesFromState, getWorktreeOnHostFromState } from '@/store/selectors'
 import { getWorkspaceDeleteLineage } from './workspace-delete-lineage'
 import { collectRemovalUnsavedFiles } from '@/components/editor/removal-unsaved-editor-files'
@@ -22,18 +30,23 @@ import type { Worktree } from '../../../../shared/worktree/types'
 
 export type ConfirmMergeIntoMergeResult = {
   kind: 'merge'
+  target: { id: string; hostId?: Worktree['hostId'] }
+  commit: boolean
+  commitMessage: string
+  markPendingDeletion: boolean
   deleteChildAfter: boolean
   deleteLinkedWork: boolean
 }
 
-export type ConfirmMergeIntoResult = ConfirmMergeIntoMergeResult | { kind: 'cancelled' }
+export type ConfirmMergeIntoResult =
+  | ConfirmMergeIntoMergeResult
+  | { kind: 'cancelled' }
 
 /** Data `openModal('confirm-merge-into', …)` carries; the opener resolves it before merging. */
 export type ConfirmMergeIntoModalData = {
-  child: Pick<Worktree, 'id' | 'instanceId' | 'hostId'>
-  target: Pick<Worktree, 'id' | 'hostId'>
-  childName: string
-  targetName: string
+  child: Pick<Worktree, 'id' | 'instanceId' | 'hostId' | 'repoId' | 'path' | 'displayName'>
+  targets: readonly { id: string; hostId?: Worktree['hostId']; displayName: string; branch: string }[]
+  defaultTargetId?: string | null
   childBranch: string
   onResult: (result: ConfirmMergeIntoResult) => void
 }
@@ -41,9 +54,34 @@ export type ConfirmMergeIntoModalData = {
 const hasStringId = (value: unknown): value is { id: string } =>
   typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string'
 
-// `instanceId`/`hostId` are optional on Worktree while legacy rows migrate.
 const isOptionalString = (value: unknown): value is string | undefined =>
   value === undefined || typeof value === 'string'
+
+const isExecutionHostId = (value: string | undefined): value is Worktree['hostId'] =>
+  value === undefined ||
+  value === 'local' ||
+  value.startsWith('ssh:') ||
+  value.startsWith('runtime:')
+
+function readTarget(value: unknown): { id: string; hostId?: Worktree['hostId']; displayName: string; branch: string } | null {
+  if (!hasStringId(value)) {
+    return null
+  }
+  const candidate = value as { id: string; hostId?: unknown; displayName?: unknown; branch?: unknown }
+  if (
+    !isOptionalString(candidate.hostId) ||
+    typeof candidate.displayName !== 'string' ||
+    typeof candidate.branch !== 'string'
+  ) {
+    return null
+  }
+  return {
+    id: candidate.id,
+    ...(isExecutionHostId(candidate.hostId) ? { hostId: candidate.hostId } : {}),
+    displayName: candidate.displayName,
+    branch: candidate.branch
+  }
+}
 
 /** Runs after a successful merge: clears linked work items, then deletes the child worktree. */
 export async function runMergeCleanupDelete(
@@ -73,7 +111,6 @@ export async function runMergeCleanupDelete(
       }
     }
   }
-  // Deletion confirmation already happened; unsaved text still blocks the removal rather than discarding it.
   if (collectRemovalUnsavedFiles(useAppStore.getState, [current]).length > 0) {
     return false
   }
@@ -85,6 +122,10 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
   const activeModal = useAppStore((s) => s.activeModal)
   const modalData = useAppStore((s) => s.modalData)
   const closeModal = useAppStore((s) => s.closeModal)
+  const [targetId, setTargetId] = useState('')
+  const [commit, setCommit] = useState(true)
+  const [commitMessage, setCommitMessage] = useState('')
+  const [markPendingDeletion, setMarkPendingDeletion] = useState(true)
   const [deleteChildAfter, setDeleteChildAfter] = useState(false)
   const [deleteLinkedWork, setDeleteLinkedWork] = useState(true)
   const resultRef = useRef<ConfirmMergeIntoResult | null>(null)
@@ -98,10 +139,11 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
       hasStringId(raw.child) &&
       isOptionalString((raw.child as ConfirmMergeIntoModalData['child']).instanceId) &&
       isOptionalString((raw.child as ConfirmMergeIntoModalData['child']).hostId) &&
-      hasStringId(raw.target) &&
-      isOptionalString((raw.target as ConfirmMergeIntoModalData['target']).hostId) &&
-      typeof raw.childName === 'string' &&
-      typeof raw.targetName === 'string' &&
+      typeof (raw.child as ConfirmMergeIntoModalData['child']).repoId === 'string' &&
+      typeof (raw.child as ConfirmMergeIntoModalData['child']).path === 'string' &&
+      typeof (raw.child as ConfirmMergeIntoModalData['child']).displayName === 'string' &&
+      Array.isArray(raw.targets) &&
+      raw.targets.every(readTarget) &&
       typeof raw.childBranch === 'string' &&
       typeof raw.onResult === 'function'
     ) {
@@ -112,7 +154,22 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
 
   const isOpen = data !== null
 
-  // Read current child state on open so the checkbox reflects reality after the menu closed.
+  const targets = useMemo(
+    () =>
+      data
+        ? data.targets
+            .map(readTarget)
+            .filter((t): t is NonNullable<ReturnType<typeof readTarget>> => t !== null)
+        : [],
+    [data]
+  )
+
+  const selectedTarget =
+    targets.find((t) => t.id === targetId) ??
+    targets.find((t) => t.id === data?.defaultTargetId) ??
+    targets[0] ??
+    null
+
   const childNow = data
     ? getWorktreeOnHostFromState(useAppStore.getState(), data.child.id, data.child.hostId)
     : null
@@ -141,16 +198,19 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
     [childNow]
   )
 
-  const finish = (result: ConfirmMergeIntoResult): void => {
-    if (resultRef.current) {
-      return
-    }
-    resultRef.current = result
-    data?.onResult(result)
-    closeModal()
-  }
+  const finish = useCallback(
+    (result: ConfirmMergeIntoResult): void => {
+      if (resultRef.current) {
+        return
+      }
+      resultRef.current = result
+      data?.onResult(result)
+      closeModal()
+    },
+    [data, closeModal]
+  )
 
-  if (!data) {
+  if (!data || !selectedTarget) {
     return null
   }
 
@@ -170,8 +230,8 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
               'auto.components.sidebar.ConfirmMergeIntoDialog.title',
               'Merge {{child}} into {{target}}',
               {
-                child: data.childName,
-                target: data.targetName
+                child: data.child.displayName,
+                target: selectedTarget.displayName
               }
             )}
           </DialogTitle>
@@ -184,6 +244,64 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="shrink-0 text-muted-foreground">
+              {translate('auto.components.sidebar.ConfirmMergeIntoDialog.target', 'Into')}
+            </span>
+            <Select value={selectedTarget.id} onValueChange={setTargetId}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={selectedTarget.displayName} />
+              </SelectTrigger>
+              <SelectContent>
+                {targets.map((target) => (
+                  <SelectItem key={target.id} value={target.id}>
+                    {target.displayName} · {branchDisplayName(target.branch)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              className="mt-0.5"
+              checked={commit}
+              onCheckedChange={(checked) => setCommit(checked === true)}
+            />
+            <span className="min-w-0">
+              {translate(
+                'auto.components.sidebar.ConfirmMergeIntoDialog.commitChanges',
+                'Commit pending changes before merging'
+              )}
+            </span>
+          </label>
+          {commit ? (
+            <div className="pl-7">
+              <Input
+                value={commitMessage}
+                onChange={(event) => setCommitMessage(event.target.value)}
+                placeholder={translate(
+                  'auto.components.sidebar.ConfirmMergeIntoDialog.commitMessage',
+                  'Commit message'
+                )}
+              />
+            </div>
+          ) : null}
+
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox
+              className="mt-0.5"
+              checked={markPendingDeletion}
+              onCheckedChange={(checked) => setMarkPendingDeletion(checked === true)}
+            />
+            <span className="min-w-0">
+              {translate(
+                'auto.components.sidebar.ConfirmMergeIntoDialog.markPendingDeletion',
+                'Mark for deletion (deleted after one week)'
+              )}
+            </span>
+          </label>
+
           <label className="flex items-start gap-2 text-sm">
             <Checkbox
               className="mt-0.5"
@@ -230,7 +348,15 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
           </Button>
           <Button
             onClick={() =>
-              finish({ kind: 'merge', deleteChildAfter, deleteLinkedWork: deleteLinkedWork })
+              finish({
+                kind: 'merge',
+                target: { id: selectedTarget.id, ...(selectedTarget.hostId ? { hostId: selectedTarget.hostId } : {}) },
+                commit,
+                commitMessage: commitMessage.trim(),
+                markPendingDeletion,
+                deleteChildAfter,
+                deleteLinkedWork
+              })
             }
           >
             {translate('auto.components.sidebar.ConfirmMergeIntoDialog.confirm', 'Merge')}

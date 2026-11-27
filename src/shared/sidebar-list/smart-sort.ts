@@ -80,7 +80,9 @@ function worktreeSortReads(
     identity: getWorktreeHostIdentity,
     repoLabel: (worktree: Worktree) => repoMap.get(worktree.repoId)?.displayName ?? '',
     // Legacy users have sortOrder but no manualOrder; seed Manual from saved order instead of alphabetizing.
-    manualRank: (worktree: Worktree) => worktree.manualOrder ?? worktree.sortOrder
+    manualRank: (worktree: Worktree) => worktree.manualOrder ?? worktree.sortOrder,
+    // Older markers sink below newer ones; a marked row always sorts after every unmarked row.
+    pendingDeletionRank: (worktree: Worktree) => worktree.pendingDeletionAt ?? null
   }
 }
 

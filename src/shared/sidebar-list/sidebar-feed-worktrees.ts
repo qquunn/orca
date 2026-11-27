@@ -43,6 +43,7 @@ type FeedRowFields = Pick<
       | 'instanceId'
       | 'lineage'
       | 'workspaceStatus'
+      | 'pendingDeletionAt'
       | 'sortOrder'
       | 'manualOrder'
       | 'createdAt'
@@ -96,6 +97,7 @@ function readFeedRow(
     isPinned: row.isPinned,
     isUnread: row.isUnread ?? false,
     workspaceStatus: row.workspaceStatus,
+    ...(row.pendingDeletionAt !== undefined ? { pendingDeletionAt: row.pendingDeletionAt } : {}),
     sortOrder: row.sortOrder ?? 0,
     ...(row.manualOrder !== undefined ? { manualOrder: row.manualOrder } : {}),
     ...(row.createdAt !== undefined ? { createdAt: row.createdAt } : {}),

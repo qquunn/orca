@@ -33,6 +33,7 @@ type WorktreeTitleInlineRenameProps = {
   disabled?: boolean
   showUnreadEmphasis?: boolean
   dimReadTitle?: boolean
+  pendingDeletion?: boolean
   editingPresentation?: 'text' | 'field'
   className?: string
   editingClassName?: string
@@ -51,6 +52,7 @@ export function WorktreeTitleInlineRename({
   disabled = false,
   showUnreadEmphasis = false,
   dimReadTitle = false,
+  pendingDeletion = false,
   editingPresentation = 'text',
   className,
   editingClassName,
@@ -338,6 +340,7 @@ export function WorktreeTitleInlineRename({
         'block min-w-0 leading-tight focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-worktree-sidebar-ring',
         wrapTitle ? 'break-words whitespace-normal' : 'truncate',
         titleEmphasisClassName,
+        pendingDeletion && 'line-through text-muted-foreground',
         className
       )}
       data-worktree-title-inline-rename=""

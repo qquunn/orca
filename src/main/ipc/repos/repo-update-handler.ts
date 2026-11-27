@@ -46,6 +46,7 @@ export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Stor
             | 'symlinkPaths'
             | 'issueSourcePreference'
             | 'forkSyncMode'
+            | 'autoPullInterval'
             | 'externalWorktreeVisibilityPromptDismissedAt'
             | 'externalWorktreeInboxBaselinePaths'
             | 'importedExternalWorktreePaths'
@@ -87,6 +88,17 @@ export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Stor
         updates.forkSyncMode !== 'off'
       ) {
         delete updates.forkSyncMode
+      }
+      if (
+        'autoPullInterval' in updates &&
+        updates.autoPullInterval !== undefined &&
+        updates.autoPullInterval !== 'off' &&
+        updates.autoPullInterval !== '1m' &&
+        updates.autoPullInterval !== '5m' &&
+        updates.autoPullInterval !== '10m' &&
+        updates.autoPullInterval !== '60m'
+      ) {
+        delete updates.autoPullInterval
       }
       // Null clears the binding; malformed values must not become account selections.
       if ('ghAccount' in updates) {

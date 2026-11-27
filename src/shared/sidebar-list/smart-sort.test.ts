@@ -51,6 +51,9 @@ function makeWorktree(overrides: Partial<Worktree> = {}): Worktree {
     displayName: overrides.displayName ?? overrides.id ?? 'wt-1',
     sortOrder: overrides.sortOrder ?? 0,
     lastActivityAt: overrides.lastActivityAt ?? 0,
+    ...(overrides.pendingDeletionAt !== undefined
+      ? { pendingDeletionAt: overrides.pendingDeletionAt }
+      : {}),
     ...(overrides.createdAt !== undefined ? { createdAt: overrides.createdAt } : {})
   }
 }
@@ -593,5 +596,33 @@ describe('buildWorktreeComparator — recent with createdAt grace window', () =>
     worktrees.sort(buildWorktreeComparator('recent', repoMap, NOW, new Map()))
 
     expect(worktrees.map((w) => w.id)).toEqual(['fresh-activity', 'old-created'])
+  })
+})
+
+describe('buildWorktreeComparator — pending deletion', () => {
+  it('sinks marked-for-deletion rows below every other row in every sort mode', () => {
+    const freshActive = makeWorktree({
+      id: 'fresh-active',
+      displayName: 'Fresh',
+      lastActivityAt: 5000
+    })
+    const olderPending = makeWorktree({
+      id: 'older-pending',
+      displayName: 'Older pending',
+      lastActivityAt: 4000,
+      pendingDeletionAt: NOW - 1000
+    })
+    const newerPending = makeWorktree({
+      id: 'newer-pending',
+      displayName: 'Newer pending',
+      lastActivityAt: 3000,
+      pendingDeletionAt: NOW
+    })
+    const worktrees = [newerPending, olderPending, freshActive]
+
+    worktrees.sort(buildWorktreeComparator('recent', repoMap, NOW, new Map()))
+
+    // Fresh first; older marker sinks below the newer marker within the pending set.
+    expect(worktrees.map((w) => w.id)).toEqual(['fresh-active', 'newer-pending', 'older-pending'])
   })
 })

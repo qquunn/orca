@@ -6528,6 +6528,9 @@
           "deleteWithDescendants": "Delete with Descendants…",
           "mergeInto": "Merge into…",
           "mergeIntoSourceBranch": "Merge into {{branch}}",
+          "mergeTargetMissing": "The merge target is no longer available.",
+          "mergeCommitFailed": "Commit failed: {{message}}",
+          "mergeMarkPendingFailed": "Merge succeeded, but this workspace could not be marked for deletion.",
           "mergeIntoTargetSuccess": "Merged {{branch}} into {{target}}.",
           "mergeDeletedChild": "Deleted {{name}}.",
           "mergeIntoTargetConflicts": "Merge has conflicts. Resolve them in {{target}}.",
@@ -6542,6 +6545,10 @@
         "ConfirmMergeIntoDialog": {
           "title": "Merge {{child}} into {{target}}",
           "description": "{{branch}} will be merged into the target workspace.",
+          "target": "Into",
+          "commitChanges": "Commit pending changes before merging",
+          "commitMessage": "Commit message",
+          "markPendingDeletion": "Mark for deletion (deleted after one week)",
           "deleteChildAfter": "Delete the workspace after merging",
           "deleteChildUnavailable": "This workspace cannot be deleted.",
           "deleteLinkedWork": "Also delete its linked work items",
@@ -11564,6 +11571,17 @@
           "ask": "Ask",
           "safeAuto": "Safe Auto",
           "off": "Off"
+        },
+        "RepositoryAutoPullSection": {
+          "title": "Auto-Pull",
+          "description": "Keep this project’s default branch up to date in the background.",
+          "longDescription": "Orca fetches and fast-forwards the default branch at the chosen interval. Local-only commits are never overwritten; conflicts are left for you to resolve.",
+          "intervalLabel": "Auto-pull interval",
+          "off": "Off",
+          "1m": "1 min",
+          "5m": "5 min",
+          "10m": "10 min",
+          "60m": "60 min"
         },
         "DefaultWindowsProjectRuntimeSetting": {
           "defaultRuntime": "Default project runtime",

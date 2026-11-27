@@ -11,7 +11,6 @@ import { runSleepWorktrees } from './sleep-worktree-flow'
 import { collectTwinHostsAlsoSlept } from './sleep-twin-confirmation'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { resolveWorktreeDisplayName } from '@/lib/worktree-default-display-name'
-import { branchDisplayName } from './WorktreeCardHelpers'
 import { formatClipboardFilePath } from '@/lib/clipboard-file-path'
 import { getWorktreeRowLocalPathOpenOwner } from '@/lib/worktree-row-open-in-owner'
 import { VIRTUALIZED_SCROLL_ANCHOR_RECORD_EVENT } from '@/hooks/useVirtualizedScrollAnchor'
@@ -19,12 +18,7 @@ import {
   planWorkspaceStatusAssignment,
   preserveDeleteSiblingPosition
 } from './worktree-context-menu-policy'
-import { mergeRuntimeGit } from '@/runtime/runtime-git-sync-client'
-import { resolveGitOperationTarget } from '@/store/slices/editor/actions/git-operation-target'
-import { translate } from '@/i18n/i18n'
-import { toast } from 'sonner'
-import type { ConfirmMergeIntoMergeResult, ConfirmMergeIntoResult } from './ConfirmMergeIntoDialog'
-import { runMergeCleanupDelete } from './ConfirmMergeIntoDialog'
+import { openMergeIntoDialog } from './worktree-merge-into-action'
 
 export function useWorktreeContextMenuCommands(args: {
   activeContextWorktrees: readonly Worktree[]
@@ -192,109 +186,19 @@ export function useWorktreeContextMenuCommands(args: {
       activateAndRevealWorktree(args.validParentWorktreeId, { navigationIntent: 'user-open' })
     }
   }, [args.validParentWorktreeId])
-  const performMergeIntoTarget = useCallback(
-    async (targetWorktree: Worktree, childBranch: string, result: ConfirmMergeIntoMergeResult) => {
-      const target = resolveGitOperationTarget(args.getState(), targetWorktree.id)
-      try {
-        await mergeRuntimeGit(
-          {
-            target,
-            worktreeId: targetWorktree.id,
-            worktreePath: targetWorktree.path,
-            connectionId: args.repo?.connectionId ?? undefined
-          },
-          childBranch
-        )
-        toast.success(
-          translate(
-            'auto.components.sidebar.WorktreeContextMenu.mergeIntoTargetSuccess',
-            'Merged {{branch}} into {{target}}.',
-            { branch: branchDisplayName(childBranch), target: targetWorktree.displayName }
-          )
-        )
-        if (result.deleteChildAfter) {
-          const deleted = await runMergeCleanupDelete(
-            {
-              id: args.worktree.id,
-              instanceId: args.worktree.instanceId,
-              hostId: args.worktree.hostId
-            },
-            result.deleteLinkedWork
-          )
-          if (deleted) {
-            toast.success(
-              translate(
-                'auto.components.sidebar.WorktreeContextMenu.mergeDeletedChild',
-                'Deleted {{name}}.',
-                { name: args.worktree.displayName }
-              )
-            )
-          }
-        }
-      } catch (error) {
-        let conflicted = false
-        try {
-          const operation = await window.api.git.conflictOperation({
-            worktreePath: targetWorktree.path,
-            connectionId: args.repo?.connectionId ?? undefined
-          })
-          conflicted = operation === 'merge'
-        } catch {
-          // Conflict probe failure falls through to the generic error toast.
-        }
-        if (conflicted) {
-          activateAndRevealWorktree(targetWorktree.id, { navigationIntent: 'user-open' })
-          const state = args.getState()
-          state.setRightSidebarTab('source-control')
-          state.setRightSidebarOpen(true)
-          toast.warning(
-            translate(
-              'auto.components.sidebar.WorktreeContextMenu.mergeIntoTargetConflicts',
-              'Merge has conflicts. Resolve them in {{target}}.',
-              { target: targetWorktree.displayName }
-            )
-          )
-          return
-        }
-        const message = error instanceof Error ? error.message : String(error)
-        toast.error(
-          translate(
-            'auto.components.sidebar.WorktreeContextMenu.mergeIntoTargetFailed',
-            'Merge failed: {{message}}',
-            { message }
-          )
-        )
-      }
-    },
-    [args]
-  )
 
   const handleMergeIntoTarget = useCallback(
     (targetWorktree: Worktree) => {
-      const childBranch = args.worktree.branch
-      if (!childBranch) {
-        return
-      }
-      args.setMenuOpenState(false)
-      args.openModal('confirm-merge-into', {
-        child: {
-          id: args.worktree.id,
-          instanceId: args.worktree.instanceId,
-          hostId: args.worktree.hostId
-        },
-        target: { id: targetWorktree.id, hostId: targetWorktree.hostId },
-        childName: args.worktree.displayName,
-        targetName: targetWorktree.displayName,
-        childBranch,
-        onResult: (result: ConfirmMergeIntoResult) => {
-          if (result.kind !== 'merge') {
-            return
-          }
-          void performMergeIntoTarget(targetWorktree, childBranch, result)
-        }
+      openMergeIntoDialog(targetWorktree, {
+        getState: args.getState,
+        openModal: args.openModal,
+        repo: args.repo,
+        setMenuOpenState: args.setMenuOpenState,
+        updateWorktreeMeta: args.updateWorktreeMeta,
+        worktree: args.worktree
       })
     },
-    [args, performMergeIntoTarget]
+    [args]
   )
   return {
     handleAssignWorkspaceStatus,
