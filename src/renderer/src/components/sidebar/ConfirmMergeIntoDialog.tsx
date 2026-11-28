@@ -337,7 +337,7 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
             <span className="min-w-0">
               {translate(
                 'auto.components.sidebar.ConfirmMergeIntoDialog.markPendingDeletion',
-                'Mark for deletion (deleted after one week)'
+                'Mark for deletion (deleted after one hour)'
               )}
             </span>
           </label>

@@ -105,9 +105,7 @@ export function useComposerAsyncState(input: ComposerAsyncStateInput) {
 
   const [createMultiple, setCreateMultiple] = useState(false)
 
-  const [advancedOpen, setAdvancedOpen] = useState(
-    persistDraft ? Boolean((newWorkspaceDraft?.note ?? '').trim()) : false
-  )
+  const [advancedOpen, setAdvancedOpen] = useState(true)
 
   const [sparseEnabled, setSparseEnabled] = useState(false)
 

@@ -5836,7 +5836,7 @@
           "commitMessage": "提交信息",
           "generateMessage": "AI 生成",
           "generateFailed": "无法生成提交信息：{{message}}",
-          "markPendingDeletion": "标记为待删除（一周后删除）",
+          "markPendingDeletion": "标记为待删除（一小时后删除）",
           "deleteChildAfter": "合并后删除该工作区",
           "deleteChildUnavailable": "无法删除此工作区。",
           "deleteLinkedWork": "同时删除其关联的工作项",
