@@ -202,8 +202,9 @@ export function resolveQuickCreateLinkedWorkItemPrompt(
       ? [trimmedNote, linkedUrl].filter(Boolean).join('\n\n')
       : null
   const isLinearTypedOnly = linkedWorkItem?.number === 0 && Boolean(trimmedNote) && !draftPrompt
+  // A note with no link is the user's whole instruction: auto-submit it, don't strand it in a draft.
   return {
-    prompt: isLinearTypedOnly ? trimmedNote : '',
+    prompt: isLinearTypedOnly || (Boolean(trimmedNote) && draftPrompt === null) ? trimmedNote : '',
     draftPrompt
   }
 }

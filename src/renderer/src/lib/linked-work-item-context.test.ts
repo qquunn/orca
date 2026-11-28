@@ -180,6 +180,13 @@ describe('resolveQuickCreateLinkedWorkItemPrompt', () => {
     ).toEqual({ prompt: 'use this note', draftPrompt: null })
   })
 
+  it('auto-submits a note with no linked item', () => {
+    expect(resolveQuickCreateLinkedWorkItemPrompt(null, '  do the thing  ')).toEqual({
+      prompt: 'do the thing',
+      draftPrompt: null
+    })
+  })
+
   it('drafts the note above a labeled Linear URL when the identifier is missing', () => {
     expect(
       resolveQuickCreateLinkedWorkItemPrompt(
