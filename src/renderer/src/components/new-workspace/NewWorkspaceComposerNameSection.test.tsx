@@ -39,7 +39,9 @@ function branchProps(): React.ComponentProps<typeof NewWorkspaceComposerNameSect
     reuseSelectedBranch: true,
     onReuseSelectedBranchChange: vi.fn(),
     baseBranch: 'refs/remotes/origin/feature/payments',
-    onNamePlainEnter: vi.fn()
+    onNamePlainEnter: vi.fn(),
+    note: '',
+    onNoteChange: vi.fn()
   }
 }
 
@@ -89,6 +91,7 @@ describe('NewWorkspaceComposerNameSection branch reuse', () => {
     )
 
     const openButton = screen.getByRole('button', { name: 'Open existing workspace' })
+    await user.tab()
     await user.tab()
     await user.tab()
     await user.tab()

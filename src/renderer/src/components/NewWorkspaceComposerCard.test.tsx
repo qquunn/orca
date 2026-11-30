@@ -391,7 +391,7 @@ describe('NewWorkspaceComposerCard folder task source mode', () => {
     current = renderCard({ advancedOpen: false, branchesEnabled: true })
 
     const advancedPanel = [...current.container.querySelectorAll('[aria-hidden="true"]')].find(
-      (element) => element.querySelector('textarea[placeholder="Write a note"]') !== null
+      (element) => element.querySelector('input[placeholder="feature/my-branch"]') !== null
     )
 
     expect(advancedPanel?.hasAttribute('inert')).toBe(true)
@@ -601,17 +601,19 @@ describe('NewWorkspaceComposerCard folder task source mode', () => {
     expect(findInputByLabel(current.container, 'Branch name')).toBeTruthy()
   })
 
-  it('places the parent workspace picker immediately after the branch name field', () => {
-    current = renderCard({
-      advancedOpen: true,
-      branchesEnabled: true
-    })
+  it('places the note before the create-from field', () => {
+    current = renderCard()
 
-    const nextField = findInputByLabel(current.container, 'Branch name')?.closest(
-      'div.space-y-1'
-    )?.nextElementSibling
-    expect(nextField?.textContent).toMatch(/Parent worktree(?!.*Note)/)
-    expect(nextField?.nextElementSibling?.textContent).toContain('Note')
+    const nameSection = current.container.querySelector(
+      '[data-contextual-tour-target="workspace-creation-name"]'
+    )
+    expect(nameSection).toBeTruthy()
+    const noteField = nameSection?.querySelector('textarea[placeholder="Write a note"]')
+    expect(noteField).toBeTruthy()
+    const children = [...(nameSection?.children ?? [])]
+    expect(children.findIndex((child) => child.contains(noteField as Node))).toBeLessThan(
+      children.findIndex((child) => child.textContent?.includes('Create From') === true)
+    )
   })
 
   it('does not disable folder workspace creation when only source lookup needs SSH', () => {

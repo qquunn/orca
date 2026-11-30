@@ -18,6 +18,7 @@ function BranchReusePreview({
   const [reuse, setReuse] = useState(initialReuse)
   const [branchName, setBranchName] = useState<string | undefined>(initialBranchName)
   const [name, setName] = useState('Feature review')
+  const [note, setNote] = useState('')
   return (
     <div className="rounded-xl border border-border bg-background p-4">
       <NewWorkspaceComposerNameSection
@@ -53,6 +54,8 @@ function BranchReusePreview({
           remote ? `refs/remotes/origin/${existingBranch}` : `refs/heads/${existingBranch}`
         }
         onNamePlainEnter={() => {}}
+        note={note}
+        onNoteChange={setNote}
       />
     </div>
   )
