@@ -116,6 +116,9 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     isQuitting: () => state.isQuitting,
     removeWorktree: (worktreeId, hostId) => runtime.removeManagedWorktree(`id:${worktreeId}`, {
       ...(hostId ? { hostId } : {}),
+      // Marking for deletion is the user's explicit delete consent; refuse only
+      // if Git itself cannot remove, never because uncommitted changes remain.
+      force: true,
       waitForBackgroundRemoval: true
     })
   })

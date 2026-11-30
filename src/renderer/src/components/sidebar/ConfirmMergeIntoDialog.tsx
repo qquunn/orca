@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import {
@@ -173,6 +173,22 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
 
   const commitMessageRequired = commit && commitMessage.trim().length === 0
 
+  // Seed the commit message from the child worktree's note once, so a user's
+  // creation note becomes the default merge commit message instead of an empty field.
+  useEffect(() => {
+    if (!data) {
+      return
+    }
+    const note = getWorktreeOnHostFromState(
+      useAppStore.getState(),
+      data.child.id,
+      data.child.hostId
+    )?.comment?.trim()
+    if (note) {
+      setCommitMessage(note)
+    }
+  }, [data])
+
   const generateCommitMessage = useCallback(async (): Promise<void> => {
     if (generatingRef.current || !data?.sourceControlAiResolvedParams) {
       return
@@ -337,7 +353,7 @@ export function ConfirmMergeIntoDialog(): React.JSX.Element | null {
             <span className="min-w-0">
               {translate(
                 'auto.components.sidebar.ConfirmMergeIntoDialog.markPendingDeletion',
-                'Mark for deletion (deleted after one hour)'
+                'Mark for deletion (removed automatically later)'
               )}
             </span>
           </label>

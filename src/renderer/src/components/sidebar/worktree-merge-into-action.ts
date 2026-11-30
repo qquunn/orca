@@ -5,6 +5,7 @@ import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { branchDisplayName } from './WorktreeCardHelpers'
 import { mergeRuntimeGit, commitRuntimeGit } from '@/runtime/runtime-git-sync-client'
 import { stageRuntimeGitWorktreeScope } from '@/runtime/runtime-git-working-tree-client'
+import { getRuntimeGitStatus } from '@/runtime/runtime-git-status-client'
 import { resolveGitOperationTarget, tryResolveGitOperationTarget } from '@/store/slices/editor/actions/git-operation-target'
 import { getRuntimeGitScope } from '@/runtime/runtime-git-client-context'
 import { getCommitMessageModelDiscoveryHostKeyForScope } from '../../../../shared/commit-message-host-key'
@@ -51,35 +52,49 @@ async function runMergeCleanup(result: ConfirmMergeIntoMergeResult, args: MergeA
     // Commit the child's pending changes first, so the merge picks them up.
     if (result.commit) {
       const childTarget = resolveGitOperationTarget(args.getState(), args.worktree.id)
-      const message = result.commitMessage.trim()
-      if (message) {
-        await stageRuntimeGitWorktreeScope(
-          {
-            target: childTarget,
-            worktreeId: args.worktree.id,
-            worktreePath: args.worktree.path,
-            connectionId: args.repo?.connectionId ?? undefined
-          },
-          'all'
-        )
-        const committed = await commitRuntimeGit(
-          {
-            target: childTarget,
-            worktreeId: args.worktree.id,
-            worktreePath: args.worktree.path,
-            connectionId: args.repo?.connectionId ?? undefined
-          },
-          message
-        )
-        if (!committed.success) {
-          toast.error(
-            translate(
-              'auto.components.sidebar.WorktreeContextMenu.mergeCommitFailed',
-              'Commit failed: {{message}}',
-              { message: committed.error ?? 'Unknown error' }
-            )
+      const status = await getRuntimeGitStatus(
+        {
+          target: childTarget,
+          worktreeId: args.worktree.id,
+          worktreePath: args.worktree.path,
+          connectionId: args.repo?.connectionId ?? undefined
+        },
+        { includeLineStats: false }
+      )
+      // A clean tree has nothing to commit; skip staging/committing instead of
+      // erroring on an empty commit when the box was checked without changes.
+      // A read failure means the tree state is unknown, so do not skip.
+      if (status.entries.length > 0 || status.readError) {
+        const message = result.commitMessage.trim()
+        if (message) {
+          await stageRuntimeGitWorktreeScope(
+            {
+              target: childTarget,
+              worktreeId: args.worktree.id,
+              worktreePath: args.worktree.path,
+              connectionId: args.repo?.connectionId ?? undefined
+            },
+            'all'
           )
-          return
+          const committed = await commitRuntimeGit(
+            {
+              target: childTarget,
+              worktreeId: args.worktree.id,
+              worktreePath: args.worktree.path,
+              connectionId: args.repo?.connectionId ?? undefined
+            },
+            message
+          )
+          if (!committed.success) {
+            toast.error(
+              translate(
+                'auto.components.sidebar.WorktreeContextMenu.mergeCommitFailed',
+                'Commit failed: {{message}}',
+                { message: committed.error ?? 'Unknown error' }
+              )
+            )
+            return
+          }
         }
       }
     }

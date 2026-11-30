@@ -6550,7 +6550,7 @@
           "commitMessage": "Commit message",
           "generateMessage": "Generate with AI",
           "generateFailed": "Could not generate a commit message: {{message}}",
-          "markPendingDeletion": "Mark for deletion (deleted after one hour)",
+          "markPendingDeletion": "Mark for deletion (removed automatically later)",
           "deleteChildAfter": "Delete the workspace after merging",
           "deleteChildUnavailable": "This workspace cannot be deleted.",
           "deleteLinkedWork": "Also delete its linked work items",

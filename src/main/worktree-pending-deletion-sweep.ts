@@ -60,15 +60,23 @@ export function schedulePendingDeletionSweep(args: {
     if (isQuitting?.()) {
       return
     }
-    try {
-      const targets = collectExpiredPendingDeletions(store, Date.now())
-      for (const target of targets) {
+    const targets = collectExpiredPendingDeletions(store, Date.now())
+    // One stuck workspace must not skip the rest: remove each independently so
+    // a single refusal (dirty tree, live PTY) never strands later rows.
+    for (const target of targets) {
+      try {
         await removeWorktree(target.id, target.hostId)
+      } catch (error) {
+        console.warn(
+          `[worktrees] Failed to sweep pending-deletion workspace ${target.id}:`,
+          error
+        )
       }
-    } catch (error) {
-      console.warn('[worktrees] Failed to sweep pending-deletion workspaces:', error)
     }
   }
+  // Expired rows must clear on startup instead of waiting a fresh hour-long
+  // tick; a restart would otherwise reset the timer and strand them indefinitely.
+  void sweep()
   const timer = setInterval(() => void sweep(), intervalMs)
   timer.unref?.()
   return () => clearInterval(timer)

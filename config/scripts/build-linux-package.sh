@@ -27,10 +27,13 @@ command -v pnpm >/dev/null 2>&1 || fail "pnpm not found"
 # bundle) only resolves on Node >=22.5, and the repo engines field pins 24.
 # verifyPackagedMainRuntimeDeps treats node:sqlite as a missing external dep
 # on older Node, failing the afterPack step.
-if command -v nvm >/dev/null 2>&1; then
-  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+# nvm is a shell function, not a binary, so source it directly rather than
+# testing `command -v nvm` (which always fails in a non-interactive shell).
+NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
   # shellcheck disable=SC1091
   . "$NVM_DIR/nvm.sh" >/dev/null 2>&1 || true
+  nvm use 24 >/dev/null 2>&1 || true
 fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 if [[ "$NODE_MAJOR" != "24" ]]; then
