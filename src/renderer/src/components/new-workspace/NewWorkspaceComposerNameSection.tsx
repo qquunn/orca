@@ -148,6 +148,7 @@ export function NewWorkspaceComposerNameSection({
           {translate('auto.components.NewWorkspaceComposerCard.f8728aa4f9', 'Note')}
         </label>
         <textarea
+          data-workspace-note-input="true"
           value={note}
           onChange={(event) => onNoteChange(event.target.value)}
           onPaste={handleNotePaste}

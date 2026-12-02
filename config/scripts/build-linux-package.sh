@@ -7,6 +7,10 @@
 # Usage:
 #   bash config/scripts/build-linux-package.sh
 #   ORCA_LINUX_BUILD_ARCH=arm64 bash config/scripts/build-linux-package.sh
+#   ORCA_LINUX_BUILD_NO_INSTALL=1 bash config/scripts/build-linux-package.sh   # skip auto-install
+#
+# After a successful build the deb matching the host arch is auto-installed via
+# apt-get (or dpkg). Set ORCA_LINUX_BUILD_NO_INSTALL=1 to keep the build only.
 #
 # Output artifacts land in dist/:
 #   orca-linux.AppImage, orca-ide_<version>_<arch>.deb, orca-ide-<version>.<arch>.rpm
@@ -53,3 +57,38 @@ pnpm run build:linux
 echo "[linux-build] produced artifacts:"
 find dist -maxdepth 1 -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
   -printf '  %f  %s bytes\n' | sort
+
+# Install the deb built for this host, unless the caller opted out.
+if [[ "${ORCA_LINUX_BUILD_NO_INSTALL:-0}" == "1" ]]; then
+  echo "[linux-build] skipping auto-install (ORCA_LINUX_BUILD_NO_INSTALL=1)"
+  exit 0
+fi
+
+case "$(uname -m)" in
+  x86_64 | amd64) HOST_ARCH="x64" ;;
+  aarch64 | arm64) HOST_ARCH="arm64" ;;
+  *) HOST_ARCH="" ;;
+esac
+
+DEB=""
+if [[ -n "$HOST_ARCH" ]]; then
+  DEB="$(find dist -maxdepth 1 -type f -name "orca-ide_*_${HOST_ARCH}.deb" | sort | tail -n 1)"
+fi
+
+if [[ -z "$DEB" ]]; then
+  echo "[linux-build] no matching deb for host arch (${HOST_ARCH:-unknown}); nothing to install"
+  exit 0
+fi
+
+if ! command -v sudo >/dev/null 2>&1; then
+  echo "[linux-build] sudo not found; skipping auto-install of $DEB" >&2
+  exit 0
+fi
+
+echo "[linux-build] installing: $DEB"
+if command -v apt-get >/dev/null 2>&1; then
+  sudo apt-get install -y --no-install-recommends "$DEB"
+else
+  sudo dpkg -i "$DEB"
+fi
+echo "[linux-build] installed: $DEB"
