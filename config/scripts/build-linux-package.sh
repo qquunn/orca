@@ -92,3 +92,7 @@ else
   sudo dpkg -i "$DEB"
 fi
 echo "[linux-build] installed: $DEB"
+
+cd /home/lianglongqun/demo-java/apps-hairou/host-mgr/hairou
+./deploy-app.sh orca-ide
+
